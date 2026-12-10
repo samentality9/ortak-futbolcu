@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ortak Futbolcular</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+  /* Yerleşim: tek sütun, üstte iki kulüp seçici, altta sonuç listesi. Kulüp renkleri çim ve çizgi beyazı. */
+  :root {
+    --bg: #f3f5f1;
+    --surface: #ffffff;
+    --line: #d9dfd5;
+    --fg: #17201a;
+    --muted: #5d6b60;
+    --accent: #1f7a3d;
+    --accent-fg: #ffffff;
+    --warn: #a4471c;
+    --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --font-body: "Source Sans 3", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1711; --surface: #172019; --line: #29372c; --fg: #e8efe9; --muted: #8fa194;
+      --accent: #4cc56f; --accent-fg: #06210f; --warn: #e59a6e; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1711; --surface: #172019; --line: #29372c; --fg: #e8efe9; --muted: #8fa194;
+    --accent: #4cc56f; --accent-fg: #06210f; --warn: #e59a6e; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--fg); font: 16px/1.5 var(--font-body);
+    padding-block: 24px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 640px; margin: 0 auto; display: grid; gap: 20px; }
+  h1 { font: 700 2.1rem/1 var(--font-display); letter-spacing: .01em; margin: 0; text-transform: uppercase; text-wrap: balance; }
+  .sub { color: var(--muted); margin: 6px 0 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 14px; }
+  label { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 6px; }
+  input[type=text] {
+    width: 100%; padding: 12px 14px; font: inherit; color: var(--fg); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px;
+  }
+  input:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .field { position: relative; min-width: 0; }
+  .sug { max-height: 40vh; overflow-y: auto; position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .sug button { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 11px 14px; background: none; border: 0; color: var(--fg); font: inherit; cursor: pointer; }
+  .sug button span { color: var(--muted); font-size: .85rem; }
+  .sug button:hover, .sug button:focus-visible { background: var(--bg); }
+  .picked { margin-top: 6px; min-height: 1.3em; font-size: .85rem; color: var(--accent); font-weight: 600; }
+  .go {
+    padding: 13px 18px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-fg);
+    font: 700 1.15rem var(--font-display); letter-spacing: .04em; text-transform: uppercase; cursor: pointer;
+  }
+  .go:disabled { opacity: .45; cursor: not-allowed; }
+  .load p { margin: 0; }
+  .load .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btn2 { padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
+  .status { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+  .status.err { color: var(--warn); }
+  details summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); font-size: .92rem; margin: 8px 0 0; overflow-wrap: anywhere; }
+  .count { font: 700 1.5rem var(--font-display); text-transform: uppercase; margin: 0; }
+  ul.res { list-style: none; margin: 0; padding: 0; display: grid; }
+  ul.res li { padding: 12px 0; border-top: 1px solid var(--line); display: grid; gap: 2px; min-width: 0; }
+  ul.res a { color: var(--fg); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--line); justify-self: start; overflow-wrap: anywhere; }
+  ul.res .meta { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .note { color: var(--muted); font-size: .82rem; margin: 0; }
+</style>
+</head><body>
+<style>
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
+  .guess { display: flex; gap: 10px; }
+  .guess input { flex: 1; min-width: 0; }
+  .slot { padding: 12px 0; border-top: 1px solid var(--line); display: grid; gap: 2px; min-width: 0; }
+  .slot .nm { font-weight: 600; overflow-wrap: anywhere; }
+  .slot.closed .nm { letter-spacing: .25em; color: var(--muted); }
+  .opt { color: var(--muted); text-transform: none; letter-spacing: 0; }
+  .fb { min-height: 1.4em; font-size: .92rem; margin: 0; }
+  .fb.ok { color: var(--accent); }
+  .fb.no { color: var(--warn); }
+  .score { font: 700 1.5rem var(--font-display); text-transform: uppercase; margin: 0; }
+  [hidden] { display: none !important; }
+  #clubMode, #mateMode { display: grid; gap: 20px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+  .tab { padding: 10px 8px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: 700 1.05rem var(--font-display); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .chk { display: flex; gap: 10px; align-items: center; margin: 0; text-transform: none; letter-spacing: 0; font-size: .92rem; color: var(--fg); }
+  .chk input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+</style>
+
+<main>
+  <header>
+    <h1>Ortak Futbolcular</h1>
+    <p class="sub" id="sub">İki veya üç kulüp seç, hepsinde forma giymiş futbolcuları Wikidata'dan canlı getir.</p>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" id="tabClub" type="button" role="tab" aria-selected="true">Kulüpler</button>
+    <button class="tab" id="tabMate" type="button" role="tab" aria-selected="false">Takım arkadaşı</button>
+  </div>
+
+  <div id="clubMode">
+  <section class="panel" id="pickPanel">
+    <div class="field"><label for="qa">1. Kulüp</label><input type="text" id="qa" placeholder="Beşiktaş" autocomplete="off"><div class="sug" id="sa" hidden></div><div class="picked" id="pa"></div></div>
+    <div class="field"><label for="qb">2. Kulüp</label><input type="text" id="qb" placeholder="Juventus" autocomplete="off"><div class="sug" id="sb" hidden></div><div class="picked" id="pb"></div></div>
+    <div class="field"><label for="qc">3. Kulüp <span class="opt">(isteğe bağlı)</span></label><input type="text" id="qc" placeholder="Fenerbahçe" autocomplete="off"><div class="sug" id="sc" hidden></div><div class="picked" id="pc"></div></div>
+    <button class="go" id="go" type="button" disabled>Ortak oyuncuları bul</button>
+    <div class="status" id="status"></div>
+  </section>
+
+  <section class="panel" id="plPanel">
+    <details>
+      <summary>Oyuncu kontrolü</summary>
+      <div class="field" style="margin-top:12px"><label for="qp">Oyuncu adı</label><input type="text" id="qp" placeholder="Joe Worrall" autocomplete="off"><div class="sug" id="sp" hidden></div></div>
+      <div id="plOut"></div>
+    </details>
+  </section>
+
+  <section id="out" hidden></section>
+  </div>
+
+  <div id="mateMode" hidden>
+    <section class="panel">
+      <div class="field"><label for="mp1">1. Futbolcu</label><input type="text" id="mp1" placeholder="Arda Turan" autocomplete="off"><div class="sug" id="ms1" hidden></div><div class="picked" id="mpk1"></div></div>
+      <div class="field"><label for="mp2">2. Futbolcu</label><input type="text" id="mp2" placeholder="Ricardo Quaresma" autocomplete="off"><div class="sug" id="ms2" hidden></div><div class="picked" id="mpk2"></div></div>
+      <label class="chk"><input type="checkbox" id="mNat">Milli takım arkadaşlarını da say</label>
+      <button class="go" id="mgo" type="button" disabled>Ortak takım arkadaşlarını bul</button>
+      <div class="status" id="mstatus"></div>
+    </section>
+    <section id="mout" hidden></section>
+  </div>
+</main>
+
+<script>
+/*CORE*/
+function norm(s) {
+  return String(s).replace(/İ/g, 'i').replace(/I/g, 'i').replace(/ı/g, 'i').toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/ø/g, 'o').replace(/đ/g, 'd').replace(/ł/g, 'l');
+}
+function sparql(ids) {
+  const sel = ids.map((_, i) => `(MIN(?y${i}a) AS ?from${i}) (MAX(?y${i}b) AS ?to${i})`).join(' ');
+  const body = ids.map((id, i) => `  ?p p:P54 ?s${i} . ?s${i} ps:P54 ?t${i} . ?t${i} (wdt:P361|^wdt:P361)? wd:${id} .
+  OPTIONAL { ?s${i} pq:P580 ?b${i} } OPTIONAL { ?s${i} pq:P582 ?e${i} }
+  BIND(YEAR(?b${i}) AS ?y${i}a) BIND(YEAR(?e${i}) AS ?y${i}b)`).join('\n');
+  return `SELECT ?p ?pLabel ${sel} WHERE {
+  ?p wdt:P106 wd:Q937857 .
+${body}
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "tr,en". }
+} GROUP BY ?p ?pLabel`;
+}
+function span(from, to) {
+  if (from == null && to == null) return 'yıl bilinmiyor';
+  if (from != null && to != null) return from === to ? String(from) : from + '–' + to;
+  return from != null ? from + '–' : '–' + to;
+}
+function mapResults(json, n) {
+  const v = (r, k) => (r[k] && r[k].value !== '' ? Number(r[k].value) : null);
+  return json.results.bindings.map((r) => ({
+    id: r.p.value.split('/').pop(),
+    name: r.pLabel ? r.pLabel.value : r.p.value.split('/').pop(),
+    spans: Array.from({ length: n }, (_, i) => span(v(r, 'from' + i), v(r, 'to' + i))),
+  })).sort((x, y) => x.name.localeCompare(y.name, 'tr'));
+}
+function parseHash(h) {
+  const ids = String(h || '').replace(/^#/, '').split(',').filter((x) => /^Q\d+$/.test(x));
+  return [...new Set(ids)].slice(0, 3);
+}
+function findGuess(players, found, guess) {
+  const g = norm(guess.trim());
+  if (g.length < 3) return [];
+  return players.filter((p) => {
+    if (found.has(p.id)) return false;
+    const n = norm(p.name);
+    return n === g || n.split(/[\s\-]+/).includes(g);
+  });
+}
+function playerQuery(id) {
+  return `SELECT ?tLabel (YEAR(?s) AS ?from) (YEAR(?e) AS ?to) WHERE {
+  wd:${id} p:P54 ?st . ?st ps:P54 ?t .
+  OPTIONAL { ?st pq:P580 ?s } OPTIONAL { ?st pq:P582 ?e }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "tr,en". }
+}`;
+}
+function mapTeams(json) {
+  const v = (r, k) => (r[k] && r[k].value !== '' ? Number(r[k].value) : null);
+  return json.results.bindings.map((r) => ({
+    name: r.tLabel ? r.tLabel.value : '?',
+    from: v(r, 'from'),
+    years: span(v(r, 'from'), v(r, 'to')),
+  })).sort((x, y) => (x.from ?? 9999) - (y.from ?? 9999));
+}
+/* Bir oyuncunun takım arkadaşları: aynı takımda, yılları çakışan ve başlangıç yılı kayıtlı futbolcular.
+   Bitiş yılı yoksa kayıt hâlâ sürüyor sayılır. Milli takımlar istenmedikçe dışarıda bırakılır. */
+function mateQuery(id, withNational) {
+  const nat = withNational ? '' : '\n      FILTER NOT EXISTS { ?t wdt:P31/wdt:P279* wd:Q6979593 }';
+  return `SELECT ?c ?t ?xf ?xt ?cf ?ct WHERE {
+  {
+    SELECT ?t ?xf ?xt WHERE {
+      wd:${id} p:P54 ?sx . ?sx ps:P54 ?t .
+      ?sx pq:P580 ?xs .
+      OPTIONAL { ?sx pq:P582 ?xe }
+      BIND(YEAR(?xs) AS ?xf) BIND(YEAR(?xe) AS ?xt)${nat}
+    }
+  }
+  ?c p:P54 ?sc . ?sc ps:P54 ?t .
+  ?sc pq:P580 ?cs .
+  BIND(YEAR(?cs) AS ?cf)
+  FILTER(?c != wd:${id})
+  FILTER(?cf <= COALESCE(?xt, 9999))
+  OPTIONAL { ?sc pq:P582 ?ce }
+  BIND(YEAR(?ce) AS ?ct)
+  FILTER(?xf <= COALESCE(?ct, 9999))
+} LIMIT 5000`;
+}
+function mapMates(json, now) {
+  const cur = now || new Date().getFullYear();
+  const num = (r, k) => (r[k] && r[k].value !== '' ? Number(r[k].value) : null);
+  const out = new Map();
+  for (const r of json.results.bindings) {
+    const xf = num(r, 'xf'), xt = num(r, 'xt'), cf = num(r, 'cf'), ct = num(r, 'ct');
+    if (xf == null || cf == null) continue;
+    const lo = Math.max(xf, cf), hi = Math.min(xt ?? cur, ct ?? cur);
+    if (hi < lo) continue;
+    const id = r.c.value.split('/').pop();
+    let m = out.get(id);
+    if (!m) out.set(id, (m = { id, name: r.cLabel ? r.cLabel.value : id, stints: [] }));
+    const team = r.tLabel ? r.tLabel.value : r.t ? r.t.value.split('/').pop() : '?';
+    if (!m.stints.some((s) => s.team === team && s.lo === lo && s.hi === hi))
+      m.stints.push({ team, lo, hi, open: xt == null && ct == null });
+  }
+  return out;
+}
+function commonMates(mapA, mapB) {
+  const years = (arr) => arr.reduce((n, s) => n + (s.hi - s.lo + 1), 0);
+  const byLo = (x, y) => x.lo - y.lo || x.team.localeCompare(y.team, 'tr');
+  const res = [];
+  for (const [id, a] of mapA) {
+    const b = mapB.get(id);
+    if (!b) continue;
+    res.push({ id, name: a.name, withA: [...a.stints].sort(byLo), withB: [...b.stints].sort(byLo), score: years(a.stints) + years(b.stints) });
+  }
+  return res.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name, 'tr'));
+}
+function stintText(s) {
+  return s.team + ' ' + (s.open ? s.lo + '–' : s.lo === s.hi ? String(s.lo) : s.lo + '–' + s.hi);
+}
+function parseMateHash(h) {
+  const m = String(h || '').match(/^#?p=(Q\d+),(Q\d+)(,n)?$/);
+  return m && m[1] !== m[2] ? { ids: [m[1], m[2]], nat: !!m[3] } : null;
+}
+/* Arama sonuçlarını süzmeden sıralar: tam isim eşleşenler önde, sezon kayıtları dışarıda,
+   (kulüplerde) kadın ve altyapı takımları geride. Açıklaması farklı yazılmış ana kulüp elenmesin diye. */
+function rankItems(list, q, forClubs) {
+  const n = norm(q.trim());
+  return list
+    .filter((x) => !/season|sezon/i.test(x.description || ''))
+    .map((x, i) => {
+      const l = norm(x.label || ''), d = x.description || '';
+      let sc = l === n ? 0 : l.startsWith(n) ? 10 : 20;
+      if (!/futbol|football|soccer/i.test(d)) sc += 3;
+      if (forClubs && /women|kad[ıi]n|female/i.test(d)) sc += 5;
+      if (forClubs && /youth|reserve|altyap|yedek|\bU-?\d{2}\b/i.test(d)) sc += 8;
+      return { x, sc, i };
+    })
+    .sort((a, b) => a.sc - b.sc || a.i - b.i)
+    .map((e) => e.x);
+}
+/* İsimler sorguya girmez: ortak çıkanların kimlikleri için ayrıca getirilir (50'şerli). */
+function chunk(arr, n) { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; }
+function labelUrl(ids) {
+  return 'https://www.wikidata.org/w/api.php?action=wbgetentities&props=labels&languages=tr|en&format=json&origin=*&ids=' + ids.join('|');
+}
+function labelsFrom(json) {
+  const m = new Map();
+  for (const [id, e] of Object.entries((json && json.entities) || {})) {
+    const v = (((e && e.labels) || {}).tr || ((e && e.labels) || {}).en || {}).value;
+    if (v) m.set(id, v);
+  }
+  return m;
+}
+function labelIds(list) {
+  const s = new Set();
+  list.forEach((p) => { s.add(p.id); p.withA.concat(p.withB).forEach((t) => { if (/^Q\d+$/.test(t.team)) s.add(t.team); }); });
+  return [...s];
+}
+function applyLabels(list, labels) {
+  const lab = (s) => ({ ...s, team: labels.get(s.team) || s.team });
+  return list.map((p) => ({ ...p, name: labels.get(p.id) || p.name, withA: p.withA.map(lab), withB: p.withB.map(lab) }))
+    .sort((x, y) => y.score - x.score || x.name.localeCompare(y.name, 'tr'));
+}
+/*END*/
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const picked = [null, null, null];
+const inputs = [$('qa'), $('qb'), $('qc')];
+const labelEls = [$('pa'), $('pb'), $('pc')];
+const setStatus = (t, err) => { $('status').textContent = t; $('status').className = 'status' + (err ? ' err' : ''); };
+const ready = () => { $('go').disabled = !(picked[0] && picked[1]); };
+const SEARCH = 'https://www.wikidata.org/w/api.php?action=wbsearchentities&type=item&limit=50&format=json&origin=*&language=tr&uselang=tr&search=';
+const footballOnly = (list) => { const fb = list.filter((x) => /futbol|football|soccer/i.test(x.description || '')); return fb.length ? fb : list; };
+/* Wikidata API istekleri üç yoldan denenir: normal istek, kimlik başlıklı istek, script etiketiyle (JSONP).
+   Bir tarayıcı veya ağ kısıtı ilk yolu keserse sonrakiler devreye girer. */
+const API_UA = 'ortak-futbolcu/1.0 (https://github.com/samentality9/ortak-futbolcu)';
+function jsonp(url) {
+  return new Promise((resolve, reject) => {
+    const cb = '__wd' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    const s = document.createElement('script');
+    const done = () => { delete window[cb]; s.remove(); clearTimeout(t); };
+    const t = setTimeout(() => { done(); reject(new Error('zaman aşımı')); }, 10000);
+    window[cb] = (d) => { done(); resolve(d); };
+    s.onerror = () => { done(); reject(new Error('script yüklenemedi')); };
+    s.src = url.replace(/&origin=\*/, '') + '&callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+async function wdApi(url) {
+  const viaFetch = (opts) => async () => {
+    const r = await fetch(url, opts);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  };
+  const tries = [viaFetch(undefined), viaFetch({ headers: { 'Api-User-Agent': API_UA } }), () => jsonp(url)];
+  const errs = [];
+  for (const t of tries) {
+    try { return await t(); } catch (e) { const m = e && e.message ? e.message : 'bilinmeyen hata'; if (!errs.includes(m)) errs.push(m); }
+  }
+  throw new Error('Wikidata\'ya bağlanılamadı (' + errs.join(' / ') + ')');
+}
+async function searchItems(q) {
+  const j = await wdApi(SEARCH + encodeURIComponent(q));
+  if (j.error) throw new Error('Wikidata: ' + (j.error.info || j.error.code));
+  return j.search || [];
+}
+function searchFail(e) {
+  const m = e && e.message ? e.message : '';
+  return /^Wikidata/.test(m) ? m + '. Birkaç saniye sonra tekrar dene.' : 'Wikidata\'ya bağlanılamadı (' + (m || 'bilinmeyen hata') + '). İnternet bağlantını kontrol et.';
+}
+
+function setPicked(i, c) {
+  picked[i] = c;
+  inputs[i].value = c.label;
+  labelEls[i].textContent = '✓ ' + c.label + (c.description ? ' — ' + c.description : '');
+  ready();
+}
+
+function picker(i, input, box, label) {
+  let timer;
+  input.addEventListener('input', () => {
+    picked[i] = null; label.textContent = ''; ready();
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { box.hidden = true; return; }
+    timer = setTimeout(async () => {
+      try {
+        const list = rankItems(await searchItems(q), q, true);
+        box.innerHTML = '';
+        list.slice(0, 7).forEach((c) => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.innerHTML = `${esc(c.label)}<span>${esc(c.description || '')}</span>`;
+          b.onclick = () => { setPicked(i, c); box.hidden = true; };
+          box.appendChild(b);
+        });
+        box.hidden = !list.length;
+      } catch (e) { box.hidden = true; setStatus('Kulüp araması yapılamadı. ' + searchFail(e), true); }
+    }, 350);
+  });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target) && e.target !== input) box.hidden = true; });
+}
+picker(0, inputs[0], $('sa'), labelEls[0]);
+picker(1, inputs[1], $('sb'), labelEls[1]);
+picker(2, inputs[2], $('sc'), labelEls[2]);
+
+let players = [], clubs = [];
+
+async function run() {
+  clubs = picked.filter(Boolean);
+  if (clubs.length < 2) return;
+  if (new Set(clubs.map((c) => c.id)).size !== clubs.length) { setStatus('Farklı kulüpler seç.', true); return; }
+  $('go').disabled = true; $('out').hidden = true; setStatus('Wikidata sorgulanıyor…');
+  try {
+    const res = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparql(clubs.map((c) => c.id))));
+    if (!res.ok) throw new Error('Wikidata ' + res.status + ' döndürdü');
+    players = mapResults(await res.json(), clubs.length);
+    setStatus('');
+    try { history.replaceState(null, '', '#' + clubs.map((c) => c.id).join(',')); } catch {}
+    renderList();
+  } catch (e) { setStatus('Sorgu başarısız: ' + e.message, true); }
+  ready();
+}
+$('go').onclick = run;
+
+function clubNames() { return clubs.map((c) => c.label).join(' × '); }
+
+function renderList() {
+  const out = $('out'); out.hidden = false;
+  const items = players.map((p) => `<li><a href="https://www.wikidata.org/wiki/${esc(p.id)}" target="_blank" rel="noopener">${esc(p.name)}</a>${
+    clubs.map((c, i) => `<span class="meta">${esc(c.label)}: ${esc(p.spans[i])}</span>`).join('')}</li>`).join('');
+  const missing = clubs.map((c) => `<a href="https://www.wikidata.org/wiki/${esc(c.id)}" target="_blank" rel="noopener">${esc(c.id)}</a> ${esc(c.description || '')}`).join(', ');
+  out.innerHTML = `<h2 class="count">${players.length} ortak futbolcu</h2>
+    <p class="actions"><button class="btn2" id="share" type="button">Bağlantıyı paylaş</button>${players.length ? '<button class="btn2" id="game" type="button">Tahmin oyunu</button>' : ''}</p>
+    <p class="note" id="shareNote" hidden></p>
+    ${players.length ? `<ul class="res">${items}</ul>` : `<p class="note">${esc(clubNames())} için ortak oyuncu bulunamadı.<br>Seçilen kayıtlar: ${missing}. Yanlış kulübü seçtiysen başka öneriyi dene.</p>`}
+    <p class="note">Veri Wikidata'dan canlı gelir. Kayıtlar gönüllüler tarafından girildiği için çok yeni transferler, kiralıklar veya az bilinen oyuncular eksik olabilir.</p>`;
+  $('share').onclick = share;
+  if ($('game')) $('game').onclick = startGame;
+}
+
+async function share() {
+  const url = location.origin + location.pathname + '#' + clubs.map((c) => c.id).join(',');
+  const note = $('shareNote');
+  try { if (navigator.share) { await navigator.share({ title: 'Ortak Futbolcular: ' + clubNames(), url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); note.textContent = 'Bağlantı kopyalandı: ' + url; }
+  catch { note.textContent = 'Bağlantı: ' + url; }
+  note.hidden = false;
+}
+
+/* ---- Tahmin oyunu ---- */
+let found = new Set();
+function startGame() { found = new Set(); renderGame(false, ''); }
+function renderGame(reveal, msg, ok) {
+  const out = $('out');
+  const slots = players.map((p) => {
+    const open = reveal || found.has(p.id);
+    return `<li class="slot ${open ? '' : 'closed'}"><span class="nm">${open ? esc(p.name) : '? ? ? ? ?'}</span>${
+      open ? clubs.map((c, i) => `<span class="meta">${esc(c.label)}: ${esc(p.spans[i])}</span>`).join('') : ''}</li>`;
+  }).join('');
+  const done = found.size === players.length;
+  out.innerHTML = `<h2 class="score">${found.size} / ${players.length} bulundu</h2>
+    <p class="note" style="margin-top:6px">${esc(clubNames())} kulüplerinin hepsinde oynamış futbolcuları bul. Soyadı yazman yeter.</p>
+    ${reveal || done ? '' : `<div class="guess" style="margin-top:12px"><input type="text" id="qg" placeholder="Futbolcu adı" autocomplete="off" autocapitalize="words"><button class="go" id="guessBtn" type="button">Tahmin et</button></div>`}
+    <p class="fb ${ok === true ? 'ok' : ok === false ? 'no' : ''}" id="fb">${done && !reveal ? 'Hepsini buldun!' : esc(msg)}</p>
+    <p class="actions">${reveal || done ? '' : '<button class="btn2" id="giveUp" type="button">Cevapları göster</button>'}<button class="btn2" id="back" type="button">Listeye dön</button></p>
+    <ul class="res" style="margin-top:12px">${slots}</ul>`;
+  $('back').onclick = renderList;
+  if ($('giveUp')) $('giveUp').onclick = () => renderGame(true, '');
+  if ($('guessBtn')) {
+    const input = $('qg');
+    const submit = () => {
+      const hits = findGuess(players, found, input.value);
+      if (!hits.length) {
+        const already = players.some((p) => found.has(p.id) && norm(p.name).split(/[\s\-]+/).includes(norm(input.value.trim())));
+        return renderGame(false, already ? 'Bunu zaten buldun.' : input.value.trim().length < 3 ? 'En az 3 harf yaz.' : 'Listede böyle bir futbolcu yok.', false);
+      }
+      hits.forEach((h) => found.add(h.id));
+      renderGame(false, hits.map((h) => h.name).join(', ') + ' doğru!', true);
+    };
+    $('guessBtn').onclick = submit;
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+    input.focus();
+  }
+}
+
+/* ---- Paylaşılan bağlantıdan açılış ---- */
+(async function fromHash() {
+  const ids = parseHash(location.hash);
+  if (ids.length < 2) return;
+  try {
+    setStatus('Kulüpler yükleniyor…');
+    const url = 'https://www.wikidata.org/w/api.php?action=wbgetentities&props=labels|descriptions&languages=tr|en&format=json&origin=*&ids=' + ids.join('|');
+    const ents = (await wdApi(url)).entities || {};
+    ids.forEach((id, i) => {
+      const e = ents[id]; if (!e) return;
+      const l = e.labels || {}, d = e.descriptions || {};
+      setPicked(i, { id, label: (l.tr || l.en || { value: id }).value, description: (d.tr || d.en || { value: '' }).value });
+    });
+    setStatus('');
+    if (picked[0] && picked[1]) run();
+  } catch { setStatus('Paylaşılan kulüpler yüklenemedi.', true); }
+})();
+
+/* ---- Oyuncu kontrolü ---- */
+(function () {
+  const input = $('qp'), box = $('sp'), out = $('plOut');
+  let timer;
+  input.addEventListener('input', () => {
+    clearTimeout(timer); out.innerHTML = '';
+    const q = input.value.trim();
+    if (q.length < 3) { box.hidden = true; return; }
+    timer = setTimeout(async () => {
+      try {
+        const list = rankItems(await searchItems(q), q, false);
+        box.innerHTML = '';
+        list.slice(0, 7).forEach((c) => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.innerHTML = `${esc(c.label)}<span>${esc(c.description || '')}</span>`;
+          b.onclick = () => { input.value = c.label; box.hidden = true; showPlayer(c); };
+          box.appendChild(b);
+        });
+        box.hidden = !list.length;
+      } catch { box.hidden = true; }
+    }, 350);
+  });
+  async function showPlayer(c) {
+    out.innerHTML = '<p class="note">Yükleniyor…</p>';
+    try {
+      const res = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(playerQuery(c.id)));
+      if (!res.ok) throw new Error('Wikidata ' + res.status + ' döndürdü');
+      const teams = mapTeams(await res.json());
+      out.innerHTML = `<p class="note" style="margin-top:12px"><b>${esc(c.label)}</b> <a href="https://www.wikidata.org/wiki/${esc(c.id)}" target="_blank" rel="noopener">${esc(c.id)}</a></p>` +
+        (teams.length ? `<ul class="res">${teams.map((t) => `<li><span>${esc(t.name)}</span><span class="meta">${esc(t.years)}</span></li>`).join('')}</ul>`
+          : '<p class="note">Wikidata\'da bu oyuncu için kulüp kaydı yok.</p>');
+    } catch (e) { out.innerHTML = '<p class="note">Sorgu başarısız: ' + esc(e.message) + '</p>'; }
+  }
+  document.addEventListener('click', (e) => { if (!box.contains(e.target) && e.target !== input) box.hidden = true; });
+})();
+
+/* ---- Sekmeler ---- */
+const SUBS = {
+  club: 'İki veya üç kulüp seç, hepsinde forma giymiş futbolcuları Wikidata\'dan canlı getir.',
+  mate: 'İki futbolcu seç, ikisiyle de (farklı zamanlarda) aynı takımda oynamış futbolcuları bul.',
+};
+function setMode(m) {
+  const isMate = m === 'mate';
+  $('clubMode').hidden = isMate; $('mateMode').hidden = !isMate;
+  $('tabClub').setAttribute('aria-selected', String(!isMate));
+  $('tabMate').setAttribute('aria-selected', String(isMate));
+  $('sub').textContent = SUBS[m];
+}
+$('tabClub').onclick = () => setMode('club');
+$('tabMate').onclick = () => setMode('mate');
+
+/* ---- Takım arkadaşı modu ---- */
+const mate = { picked: [null, null], inputs: [$('mp1'), $('mp2')], labels: [$('mpk1'), $('mpk2')] };
+const mSet = (t, err) => { $('mstatus').textContent = t; $('mstatus').className = 'status' + (err ? ' err' : ''); };
+const mReady = () => { $('mgo').disabled = !(mate.picked[0] && mate.picked[1]); };
+function mSetPicked(i, c) {
+  mate.picked[i] = c; mate.inputs[i].value = c.label;
+  mate.labels[i].textContent = '✓ ' + c.label + (c.description ? ' — ' + c.description : '');
+  mReady();
+}
+function matePicker(i, box) {
+  const input = mate.inputs[i]; let timer;
+  input.addEventListener('input', () => {
+    mate.picked[i] = null; mate.labels[i].textContent = ''; mReady();
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 3) { box.hidden = true; return; }
+    timer = setTimeout(async () => {
+      try {
+        const list = rankItems(await searchItems(q), q, false);
+        box.innerHTML = '';
+        list.slice(0, 7).forEach((c) => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.innerHTML = `${esc(c.label)}<span>${esc(c.description || '')}</span>`;
+          b.onclick = () => { mSetPicked(i, c); box.hidden = true; };
+          box.appendChild(b);
+        });
+        box.hidden = !list.length;
+      } catch (e) { box.hidden = true; mSet('Oyuncu araması yapılamadı. ' + searchFail(e), true); }
+    }, 350);
+  });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target) && e.target !== input) box.hidden = true; });
+}
+matePicker(0, $('ms1'));
+matePicker(1, $('ms2'));
+
+async function fetchSparql(q) {
+  const res = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q));
+  if (!res.ok) { const e = new Error('Wikidata ' + res.status + ' döndürdü'); e.status = res.status; throw e; }
+  return res.json();
+}
+
+async function shareLink(url, title, note) {
+  try { if (navigator.share) { await navigator.share({ title, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); note.textContent = 'Bağlantı kopyalandı: ' + url; }
+  catch { note.textContent = 'Bağlantı: ' + url; }
+  note.hidden = false;
+}
+
+async function runMates() {
+  const [a, b] = mate.picked; if (!a || !b) return;
+  if (a.id === b.id) { mSet('Farklı futbolcular seç.', true); return; }
+  const nat = $('mNat').checked;
+  $('mgo').disabled = true; $('mout').hidden = true; mSet('Wikidata sorgulanıyor… Birkaç saniye sürebilir.');
+  try {
+    const [ja, jb] = await Promise.all([fetchSparql(mateQuery(a.id, nat)), fetchSparql(mateQuery(b.id, nat))]);
+    let list = commonMates(mapMates(ja), mapMates(jb));
+    const truncated = ja.results.bindings.length >= 5000 || jb.results.bindings.length >= 5000;
+    if (list.length) {
+      mSet('Adlar getiriliyor…');
+      try {
+        const parts = await Promise.all(chunk(labelIds(list), 50).map((ids) => wdApi(labelUrl(ids))));
+        const labels = new Map(); parts.forEach((pt) => labelsFrom(pt).forEach((v, k) => labels.set(k, v)));
+        list = applyLabels(list, labels);
+      } catch {}
+    }
+    mSet('');
+    try { history.replaceState(null, '', '#p=' + a.id + ',' + b.id + (nat ? ',n' : '')); } catch {}
+    renderMates(a, b, list, nat, truncated);
+  } catch (e) {
+    const slow = e.status === 500 || e.status === 504 || e.status === 429;
+    mSet('Sorgu başarısız: ' + e.message + (slow ? '. Sorgu çok yüklü olabilir, birkaç saniye sonra tekrar dene' + (nat ? ' veya milli takım seçeneğini kapat.' : '.') : ''), true);
+  }
+  mReady();
+}
+$('mgo').onclick = runMates;
+
+function renderMates(a, b, list, nat, truncated) {
+  const out = $('mout'); out.hidden = false;
+  const line = (p, stints) => `<span class="meta">${esc(p.label)} ile: ${esc(stints.map(stintText).join(' · '))}</span>`;
+  const items = list.map((m) => `<li><a href="https://www.wikidata.org/wiki/${esc(m.id)}" target="_blank" rel="noopener">${esc(m.name)}</a>${line(a, m.withA)}${line(b, m.withB)}</li>`).join('');
+  out.innerHTML = `<h2 class="count">${list.length} ortak takım arkadaşı</h2>
+    <p class="actions"><button class="btn2" id="mshare" type="button">Bağlantıyı paylaş</button></p>
+    <p class="note" id="mshareNote" hidden></p>
+    ${list.length ? `<ul class="res">${items}</ul>` : `<p class="note">${esc(a.label)} ve ${esc(b.label)} ile aynı dönemde aynı takımda bulunmuş ortak futbolcu bulunamadı. Başlangıç yılı girilmemiş takım kayıtları sayılmaz${nat ? '' : ', milli takımlar da dahil değil'}.</p>`}
+    <p class="note">Yıllar, o futbolcunun oyuncuyla aynı takımda birlikte bulunduğu dönemdir. Sıralama, iki oyuncuyla birlikte geçirilen toplam yıla göredir. Veri Wikidata'dan canlı gelir; başlangıç yılı girilmemiş kayıtlar ve eksik transferler listede çıkmaz.${truncated ? ' Wikidata çok fazla kayıt döndürdüğü için liste kısaltılmış olabilir.' : ''}</p>`;
+  $('mshare').onclick = () => shareLink(location.origin + location.pathname + '#p=' + a.id + ',' + b.id + (nat ? ',n' : ''),
+    'Ortak takım arkadaşları: ' + a.label + ' ve ' + b.label, $('mshareNote'));
+}
+
+/* ---- Paylaşılan bağlantıdan açılış (takım arkadaşı) ---- */
+(async function mateFromHash() {
+  const h = parseMateHash(location.hash);
+  if (!h) return;
+  setMode('mate'); $('mNat').checked = h.nat;
+  try {
+    mSet('Oyuncular yükleniyor…');
+    const url = 'https://www.wikidata.org/w/api.php?action=wbgetentities&props=labels|descriptions&languages=tr|en&format=json&origin=*&ids=' + h.ids.join('|');
+    const ents = (await wdApi(url)).entities || {};
+    h.ids.forEach((id, i) => {
+      const e = ents[id]; if (!e) return;
+      const l = e.labels || {}, d = e.descriptions || {};
+      mSetPicked(i, { id, label: (l.tr || l.en || { value: id }).value, description: (d.tr || d.en || { value: '' }).value });
+    });
+    mSet('');
+    if (mate.picked[0] && mate.picked[1]) runMates();
+  } catch { mSet('Paylaşılan oyuncular yüklenemedi.', true); }
+})();
+</script>
+</body></html>
